@@ -31,6 +31,8 @@ let refreshing = false;
 let settingWrites = 0;
 let revision = 0;
 let feedbackTimer = 0;
+let descriptions = 0;
+const expanded = new Set();
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -339,6 +341,174 @@ function line(label, value) {
   return row;
 }
 
+// Every pattern below is bounded or anchored so untrusted text cannot cause catastrophic backtracking.
+const inlinePattern = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|\[([^\]\n]{1,200})\]\((https?:[^\s)]{1,2000})\)|(https?:\/\/[^\s<>"']{0,2000}[^\s<>"'.,;:!?)\]])|(?<![\w*])\*(?!\s)([^*\n]+)(?<!\s)\*|(?<!\w)_([^_\n]+)_(?!\w)|\\([\\`*_{}[\]()#+\-.!|])/g;
+
+function inline(parent, text) {
+  let last = 0;
+  for (const m of text.matchAll(inlinePattern)) {
+    if (m.index > last) parent.append(text.slice(last, m.index));
+    last = m.index + m[0].length;
+    if (m[1] !== undefined) parent.append(element("code", m[1]));
+    else if (m[2] !== undefined) {
+      const strong = element("strong");
+      inline(strong, m[2]);
+      parent.append(strong);
+    } else if (m[4] !== undefined) {
+      const link = safeLink(m[4], m[3]);
+      // A label with its own URL stays plain so links never nest.
+      if (link && !/https?:/.test(m[3])) {
+        link.textContent = "";
+        inline(link, m[3]);
+      }
+      parent.append(link || m[0]);
+    }
+    else if (m[5] !== undefined) parent.append(safeLink(m[5]) || m[0]);
+    else if (m[8] !== undefined) parent.append(m[8]);
+    else {
+      const em = element("em");
+      inline(em, m[6] ?? m[7]);
+      parent.append(em);
+    }
+  }
+  if (last < text.length) parent.append(text.slice(last));
+}
+
+// Returns [node, source length, is heading] blocks; nested lists are flattened and tables stay preformatted text.
+function markdown(text) {
+  const blocks = [];
+  const lines = text.split(/\r?\n/);
+  let used = 0;
+  let last = 0;
+  let kind = "";
+  let buffer = [];
+  let start = 0;
+  let first = 0;
+  const push = (node, end = used, heading) => {
+    blocks.push([node, end - last, heading]);
+    last = end;
+  };
+  const preformatted = (value, end) => {
+    const pre = element("pre");
+    pre.append(element("code", value));
+    push(pre, end);
+  };
+  const flush = () => {
+    if (kind === "p") {
+      const p = element("p");
+      inline(p, buffer.join(" "));
+      push(p, start);
+    } else if (kind === "pre") preformatted(buffer.join("\n"), start);
+    else if (kind) {
+      const list = element(kind);
+      if (kind === "ol" && first !== 1) list.start = first;
+      for (const item of buffer) {
+        const li = element("li");
+        inline(li, item);
+        list.append(li);
+      }
+      push(list, start);
+    }
+    kind = "";
+    buffer = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    start = used;
+    used += lines[i].length + 1;
+    let m;
+    if (/^\s*```/.test(lines[i])) {
+      flush();
+      const code = [];
+      // Text after the fence is dropped only when it is a language tag.
+      const info = lines[i].replace(/^\s*```/, "");
+      if (!/^[\w+#.-]*$/.test(info.trim())) code.push(info);
+      while (++i < lines.length && !/^\s*```\s*$/.test(lines[i])) {
+        used += lines[i].length + 1;
+        code.push(lines[i]);
+      }
+      if (i < lines.length) used += lines[i].length + 1;
+      preformatted(code.join("\n"));
+      continue;
+    }
+    // details/summary wrappers are dropped outside code fences and inline code.
+    const line = lines[i].replace(
+      /(`[^`\n]*`)|<\/?(?:details|summary)\b[^>\n]{0,100}>/gi,
+      (tag, code) => code ?? "",
+    );
+    const wrapper = line !== lines[i];
+    if (wrapper) flush();
+    if (!line.trim()) flush();
+    else if ((m = /^\s{0,3}#{1,6}\s+([^]*)$/.exec(line))) {
+      flush();
+      const heading = element("h4");
+      inline(heading, m[1]);
+      push(heading, used, true);
+    } else if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+      flush();
+      push(element("hr"));
+    } else if ((m = /^\s*([-*+]|\d+[.)])\s+([^]*)$/.exec(line))) {
+      const list = /\d/.test(m[1]) ? "ol" : "ul";
+      if (kind !== list) flush();
+      if (kind !== list) first = parseInt(m[1], 10);
+      kind = list;
+      buffer.push(m[2]);
+    } else if (/^\s*\|/.test(line)) {
+      if (kind !== "pre") flush();
+      kind = "pre";
+      buffer.push(line);
+    } else if ((kind === "ul" || kind === "ol") && /^\s/.test(line))
+      buffer[buffer.length - 1] += ` ${line.trim()}`;
+    else {
+      if (kind !== "p") flush();
+      kind = "p";
+      buffer.push(line.trim());
+    }
+    start = used;
+    if (wrapper) flush();
+  }
+  start = used;
+  flush();
+  return blocks;
+}
+
+// Descriptions over 800 characters collapse at a block boundary; open ones survive the polled re-render.
+function description(text) {
+  const box = element("div", undefined, "md");
+  const blocks = markdown(text);
+  let shown = 0;
+  let total = 0;
+  if (text.length > 800) {
+    while (
+      shown < blocks.length &&
+      (!shown || total + blocks[shown][1] <= 800)
+    )
+      total += blocks[shown++][1];
+    // A heading never ends the visible part: drop a trailing one, or show the text under a leading one.
+    while (shown > 1 && blocks[shown - 1][2]) shown--;
+    while (shown < blocks.length && blocks[shown - 1][2]) shown++;
+  } else shown = blocks.length;
+  box.append(...blocks.slice(0, shown).map(([node]) => node));
+  if (shown === blocks.length) return box;
+  const rest = element("div");
+  rest.append(...blocks.slice(shown).map(([node]) => node));
+  const button = element("button", undefined, "action more");
+  button.id = `more-${descriptions++}`;
+  button.type = "button";
+  const show = (open) => {
+    rest.hidden = !open;
+    button.textContent = open ? "Show less" : "Read more";
+    button.setAttribute("aria-expanded", String(open));
+  };
+  show(expanded.has(text));
+  button.onclick = () => {
+    const open = rest.hidden;
+    expanded[open ? "add" : "delete"](text);
+    show(open);
+  };
+  box.append(rest, button);
+  return box;
+}
+
 function finding(vulnerability) {
   const article = element("article", undefined, "finding");
   const level = severity(vulnerability);
@@ -361,7 +531,7 @@ function finding(vulnerability) {
   );
   if (ids.length && vulnerability.identifiers?.summary)
     article.append(element("p", ids.join(" · "), "mono"));
-  if (vulnerability.details) article.append(element("p", vulnerability.details));
+  if (vulnerability.details) article.append(description(String(vulnerability.details)));
   const links = new Set([].concat(vulnerability.info || []));
   ids.forEach((id) => {
     if (/^CVE-\d{4}-\d+$/i.test(id))
@@ -390,6 +560,8 @@ function renderDetails(library) {
     ? document.activeElement.id
     : null;
   detailSignature = signature;
+  descriptions = 0;
+  if (!sameSelection) expanded.clear();
   $("details").dataset.key = library?.key || "";
   $("details").replaceChildren();
   if (!library) return;
