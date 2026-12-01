@@ -29,6 +29,13 @@
     "extension_pages": "script-src 'self' ; object-src 'self'",
     "sandbox": "sandbox allow-scripts; script-src 'self' 'unsafe-inline' 'unsafe-eval'; default-src 'none';"
   },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["js/content.js"],
+      "run_at": "document_start"
+    }
+  ],
   "background": {
     "service_worker": "js/service_worker.js",
     "type": "module"

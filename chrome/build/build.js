@@ -20,6 +20,7 @@ async function build() {
       "popup.html",
       "popup.css",
       "js/popup.js",
+      "js/content.js",
       ...(sandbox
         ? [
             "background.html",

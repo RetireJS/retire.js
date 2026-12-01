@@ -15,6 +15,13 @@
     "default_popup": "popup.html",
     "default_icon": "icons/icon48.png"
   },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["js/content.js"],
+      "run_at": "document_start"
+    }
+  ],
   "background": { "scripts": ["js/service_worker.js"] },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'"
