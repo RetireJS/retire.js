@@ -46,6 +46,8 @@ function harness({
   fetch = async () => ({ ok: true, text: async () => "first" }),
   deepScan,
   pageScripts = [],
+  // Content script state per tab; tabs without an entry have no content script.
+  pages = {},
 } = {}) {
   const storage = (data) => ({
     async get() {
@@ -63,7 +65,11 @@ function harness({
       onMessage: event(),
       getURL: (path) => `chrome-extension://test/${path}`,
     },
-    webNavigation: { onBeforeNavigate: event(), onCommitted: event() },
+    webNavigation: {
+      onBeforeNavigate: event(),
+      onCommitted: event(),
+      onDOMContentLoaded: event(),
+    },
     webRequest: {
       onBeforeRequest: event(),
       onCompleted: event(),
@@ -77,6 +83,12 @@ function harness({
       },
       async get(id) {
         return openTabs.find((tab) => tab.id === id);
+      },
+      async sendMessage(tabId, message) {
+        if (!(tabId in pages))
+          throw Error("Could not establish connection. Receiving end does not exist.");
+        if (message.type === "store") pages[tabId] = structuredClone(message.state);
+        return structuredClone(pages[tabId]);
       },
     },
     scripting: {
@@ -328,23 +340,249 @@ test("late results cannot leak into the next navigation", async () => {
   );
 });
 
-test("background restart discards results, clears badges and registers listeners immediately", async () => {
-  const first = harness();
+const navigate = (h) =>
+  h.api.webNavigation.onBeforeNavigate.emit({
+    tabId: 1,
+    frameId: 0,
+    url: "https://example.test/",
+    timeStamp: Date.now(),
+  });
+
+test("background restart restores a tab's results from its page and keeps its badge", async () => {
+  const pages = { 1: null };
+  let downloads = 0;
+  const fetch = async () => {
+    downloads++;
+    return { ok: true, text: async () => "first" };
+  };
+  const first = harness({ pages, fetch });
   await first.ready;
+  await navigate(first);
   await first.scan();
-  const second = harness();
+  const before = await first.message({ type: "getSnapshot", tabId: 1, url: "https://example.test/" });
+  assert.equal(before.totalVulns, 1);
+  const openTabs = [
+    { id: 1, active: true, url: "https://example.test/" },
+    { id: 2, url: "https://other.test/" },
+  ];
+  const second = harness({ pages, fetch, openTabs, pageScripts: ["https://example.test/app.js"] });
   assert.equal(second.api.webRequest.onCompleted.listeners.length, 1);
   await second.ready;
-  assert.ok(second.badges.some((b) => b.tabId === 1 && b.text === ""));
-  assert.equal(
-    (await second.message({ type: "getSnapshot", tabId: 1 })).totalVulns,
-    0,
-  );
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(second.injected, [], "the active tab is restored, not read again");
+  const snapshot = await second.message({ type: "getSnapshot", tabId: 1, url: "https://example.test/" });
+  assert.equal(snapshot.totalVulns, before.totalVulns);
+  assert.deepEqual(snapshot.resources, before.resources);
+  assert.equal(snapshot.scannedAt, before.scannedAt);
+  assert.equal((await settle(second)).totalVulns, 1);
+  assert.deepEqual(second.injected, []);
+  assert.equal(downloads, 1);
+  assert.ok(!second.badges.some((b) => b.text === ""), "badges kept by the browser are not blanked");
+  assert.ok(second.badges.some((b) => b.tabId === 1 && b.text === "1"));
   await second.scan("https://example.test/second.js");
-  assert.equal(
-    (await second.message({ type: "getSnapshot", tabId: 1 })).urlsScanned,
-    1,
+  assert.equal((await second.message({ type: "getSnapshot", tabId: 1 })).urlsScanned, 2);
+  await second.message({ type: "setSettings", settings: { enabled: false } });
+  for (const id of [1, 2])
+    assert.ok(second.badges.some((b) => b.tabId === id && b.text === ""), `badge ${id} cleared`);
+});
+
+test("a scan interrupted by a restart is finished after restore", async () => {
+  const held = { 1: null };
+  const stopped = harness({ pages: held, fetch: () => new Promise(() => {}) });
+  await stopped.ready;
+  await navigate(stopped);
+  stopped.scan(); // the worker stops during the download
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(held[1].resources["https://example.test/app.js"].status, "scanning");
+  const resumed = harness({ pages: held });
+  await resumed.ready;
+  await resumed.message({ type: "getSnapshot", tabId: 1, url: "https://example.test/" });
+  assert.equal((await settle(resumed)).resources[0].status, "complete");
+  assert.deepEqual(resumed.injected, []);
+
+  const page = () => ({
+    1: {
+      scannedAt: null,
+      resources: {
+        "https://example.test/app.js": { url: "https://example.test/app.js", status: "scanning", results: [] },
+        "https://example.test/late.js": {
+          url: "https://example.test/late.js",
+          status: "complete",
+          results: [{ component: "stale", version: "1", vulnerabilities: [] }],
+        },
+      },
+    },
+  });
+  const pages = page();
+  const h = harness({ pages });
+  await h.ready;
+  // Arrived after the restart, before restore: the in-memory result is newer than the page's.
+  await h.scan("https://example.test/late.js");
+  // Activation and the popup restore concurrently.
+  const activated = h.api.tabs.onActivated.emit({ tabId: 1 });
+  await h.message({ type: "getSnapshot", tabId: 1, url: "https://example.test/" });
+  await activated;
+  const snapshot = await settle(h);
+  assert.deepEqual(h.injected, []);
+  assert.deepEqual(
+    snapshot.resources.map((r) => [r.url, r.status, r.results.map((x) => x.component).sort()]),
+    [
+      ["https://example.test/late.js", "complete", ["alpha", "beta"]],
+      ["https://example.test/app.js", "complete", ["alpha", "beta"]],
+    ],
   );
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(pages[1].resources["https://example.test/app.js"].status, "complete");
+
+  const disabled = harness({ pages: page(), local: { settings: { enabled: false } } });
+  await disabled.ready;
+  const kept = await disabled.message({ type: "getSnapshot", tabId: 1, url: "https://example.test/" });
+  assert.equal(kept.status, "ready");
+  assert.equal(kept.resources.find((r) => r.url.endsWith("/app.js")).status, "error");
+});
+
+test("a background tab's script seen after a restart survives the next restart", async () => {
+  const pages = { 1: null };
+  const first = harness({ pages });
+  await first.ready;
+  await navigate(first);
+  await first.scan();
+  const openTabs = [{ id: 1, url: "https://example.test/" }];
+  const second = harness({ pages, openTabs });
+  await second.ready;
+  await second.scan("https://example.test/late.js");
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const third = harness({ pages, openTabs, pageScripts: ["https://example.test/other.js"] });
+  await third.ready;
+  const snapshot = await third.message({ type: "getSnapshot", tabId: 1, url: "https://example.test/" });
+  assert.equal(snapshot.status, "ready", "a restored tab does not wait for the discover fallback");
+  assert.deepEqual(snapshot.resources.map((r) => r.url).sort(), [
+    "https://example.test/app.js",
+    "https://example.test/late.js",
+  ]);
+  await settle(third);
+  assert.deepEqual(third.injected, []);
+});
+
+test("a watched page without scripts keeps a lazily loaded script across restarts", async () => {
+  const pages = { 1: null };
+  let downloads = 0;
+  const fetch = async () => {
+    downloads++;
+    return { ok: true, text: async () => "first" };
+  };
+  const first = harness({ pages, fetch });
+  await first.ready;
+  await navigate(first);
+  await first.api.webNavigation.onDOMContentLoaded.emit({ tabId: 1, frameId: 0 });
+  await new Promise((resolve) => setImmediate(resolve));
+  const openTabs = [{ id: 1, url: "https://example.test/" }];
+  const second = harness({ pages, fetch, openTabs });
+  await second.ready;
+  await second.scan("https://example.test/lazy.js");
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const third = harness({ pages, fetch, openTabs, pageScripts: ["https://example.test/lazy.js"] });
+  await third.ready;
+  const snapshot = await third.message({ type: "getSnapshot", tabId: 1, url: "https://example.test/" });
+  assert.equal(snapshot.status, "ready");
+  assert.deepEqual(snapshot.resources.map((r) => r.url), ["https://example.test/lazy.js"]);
+  await settle(third);
+  assert.deepEqual(third.injected, []);
+  assert.equal(downloads, 1);
+});
+
+test("navigation or refresh during the restore round trip is not overwritten", async () => {
+  for (const action of ["navigate", "refresh"]) {
+    const old = { url: "https://example.test/old.js", status: "scanning", results: [] };
+    const fetched = [];
+    const h = harness({
+      pages: { 1: { resources: { [old.url]: old } } },
+      fetch: async (url) => (fetched.push(url), { ok: true, text: async () => "first" }),
+    });
+    const send = h.api.tabs.sendMessage;
+    let release;
+    h.api.tabs.sendMessage = async (...args) => {
+      if (args[1].type === "restore") await new Promise((resolve) => (release = resolve));
+      return send(...args);
+    };
+    await h.ready;
+    const pending = h.message({ type: "getSnapshot", tabId: 1, url: "https://example.test/" });
+    await new Promise((resolve) => setTimeout(resolve));
+    if (action === "navigate") await navigate(h);
+    else await h.message({ type: "rescan", tabId: 1, url: "https://example.test/" });
+    release();
+    await pending;
+    const snapshot = await settle(h);
+    assert.deepEqual(snapshot.resources, [], action);
+    assert.deepEqual(fetched, [], action);
+    assert.ok(!h.badges.some((b) => b.text !== ""), action);
+  }
+});
+
+test("refresh replaces the results stored in the page", async () => {
+  let content = "1.0";
+  const pages = { 1: null };
+  const h = harness({
+    pages,
+    fetch: async () => ({ ok: true, text: async () => content }),
+    deepScan: (text) => retire.check("alpha", text, repo.advisories),
+  });
+  await h.ready;
+  await navigate(h);
+  await h.scan();
+  assert.equal(pages[1].resources["https://example.test/app.js"].results[0].version, "1.0");
+  content = "3.0";
+  await h.message({ type: "rescan", tabId: 1 });
+  await settle(h);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(Object.keys(pages[1].resources), ["https://example.test/app.js"]);
+  assert.equal(pages[1].resources["https://example.test/app.js"].results[0].version, "3.0");
+});
+
+test("page copies are coalesced and end with the latest state", async () => {
+  const pages = { 1: null };
+  const h = harness({ pages });
+  const send = h.api.tabs.sendMessage;
+  let stores = 0;
+  h.api.tabs.sendMessage = async (...args) => {
+    stores++;
+    const response = send(...args); // copies the state now, like the browser
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return response;
+  };
+  await h.ready;
+  await navigate(h);
+  await Promise.all(["a", "b", "c", "d"].map((name, i) => h.scan(`https://example.test/${name}.js`, String(i))));
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.ok(stores < 8, `${stores} copies for 8 changes`);
+  assert.deepEqual(
+    Object.values(pages[1].resources).map((r) => r.status),
+    ["complete", "complete", "complete", "complete"],
+  );
+});
+
+test("malformed page state is ignored and the page scripts are read instead", async () => {
+  const resource = { url: "https://example.test/fake.js", status: "complete", results: [] };
+  for (const state of [
+    // Nothing stored: Firefox injects content scripts into tabs open before install.
+    null,
+    "results",
+    { resources: { a: { ...resource, status: "done" } } },
+    { resources: { a: { ...resource, results: [null] } } },
+    { resources: { a: { ...resource, url: 1 } } },
+    { resources: { a: { ...resource, url: "__proto__" } } },
+    { resources: { a: { ...resource, results: {} } } },
+    { resources: { a: { ...resource, results: [{ vulnerabilities: "x" }] } } },
+    { resources: { a: { ...resource, results: [{ vulnerabilities: [null] }] } } },
+    { resources: { a: { ...resource, results: [{ detections: "forged" }] } } },
+  ]) {
+    const h = harness({ pages: { 1: state }, pageScripts: ["https://example.test/app.js"] });
+    await h.ready;
+    await h.message({ type: "getSnapshot", tabId: 1, url: "https://example.test/" });
+    const snapshot = await settle(h);
+    assert.deepEqual(h.injected, [1], JSON.stringify(state));
+    assert.deepEqual(snapshot.resources.map((r) => r.url), ["https://example.test/app.js"]);
+  }
 });
 
 test("failed scripts are reported individually while later scans succeed", async () => {

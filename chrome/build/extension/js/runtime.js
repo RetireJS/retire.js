@@ -190,7 +190,8 @@ function startRuntime(api, engine, options = {}) {
   }
 
   async function badge(tabId) {
-    if (tabId < 0) return;
+    // The browser keeps badges across idle stops; tabs this worker knows nothing about keep theirs.
+    if (tabId < 0 || (settings.enabled && !tabs[tabId])) return;
     const count = snapshot(tabId).vulnerableCount;
     try {
       await api.action.setBadgeText({
@@ -208,6 +209,34 @@ function startRuntime(api, engine, options = {}) {
         settings.enabled ? "icons/icon48.png" : "icons/icon_bw48.png",
       ),
     });
+  }
+
+  const mirrors = {};
+  // Copies a tab's state to its page; one message in flight per tab, the latest state follows it.
+  async function mirror(tabId) {
+    if (tabId in mirrors) {
+      mirrors[tabId] = true;
+      return;
+    }
+    do {
+      mirrors[tabId] = false;
+      const tab = tabs[tabId];
+      // An unobserved tab may hold only part of the results its page still has.
+      if (!tab?.observed) break;
+      try {
+        await api.tabs.sendMessage(
+          Number(tabId),
+          {
+            type: "store",
+            state: { resources: tab.resources, scannedAt: tab.scannedAt },
+          },
+          { frameId: 0 },
+        );
+      } catch {
+        /* No content script: browser pages and tabs opened before install. */
+      }
+    } while (mirrors[tabId]);
+    delete mirrors[tabId];
   }
 
   const ready = (async () => {
@@ -298,9 +327,16 @@ function startRuntime(api, engine, options = {}) {
     ) {
       return;
     }
+    // Merge with the page's copy now, or this result is lost if the worker stops again before activation.
+    if (!tab.observed && !tab.restoring)
+      api.tabs
+        .get(details.tabId)
+        .then((page) => restore(page.id, page.url))
+        .catch(reportError);
     const settingEpoch = settingsGeneration;
     const resource = { url: details.url, status: "scanning", results: [] };
     tab.resources[details.url] = resource;
+    mirror(details.tabId);
     const current = () =>
       settings.enabled &&
       settingsGeneration === settingEpoch &&
@@ -394,6 +430,7 @@ function startRuntime(api, engine, options = {}) {
     }
     if (current()) {
       tab.scannedAt = new Date().toISOString();
+      mirror(details.tabId);
       await badge(details.tabId);
     }
   }
@@ -416,18 +453,7 @@ function startRuntime(api, engine, options = {}) {
     }
   }
 
-  // Rescans the scripts seen since navigation plus those still on the page.
-  async function rescan(tabId, url) {
-    const known = Object.keys(tabs[tabId]?.resources || {});
-    const tab = (tabs[tabId] = newTab(tabs[tabId]?.url || url));
-    tab.observed = true;
-    // Scripts still downloading are not on the page yet; keep their requests for the new results.
-    for (const request of requests.values())
-      if (request.tabId === tabId) request.generation = tab.generation;
-    const urls = [...new Set([...known, ...(await pageScripts(tabId))])].filter(
-      (scriptUrl) => /^https?:\/\//.test(scriptUrl),
-    );
-    if (tabs[tabId] !== tab) return 0;
+  function queue(tabId, tab, urls) {
     for (const scriptUrl of urls) {
       const requestId = crypto.randomUUID();
       requests.set(requestId, { generation: tab.generation, tabId });
@@ -439,8 +465,89 @@ function startRuntime(api, engine, options = {}) {
         timeStamp: tab.startedAt,
       }).catch(reportError);
     }
+  }
+
+  // Rescans the scripts seen since navigation plus those still on the page.
+  async function rescan(tabId, url) {
+    const known = Object.keys(tabs[tabId]?.resources || {});
+    const tab = (tabs[tabId] = newTab(tabs[tabId]?.url || url));
+    tab.observed = true;
+    mirror(tabId);
+    // Scripts still downloading are not on the page yet; keep their requests for the new results.
+    for (const request of requests.values())
+      if (request.tabId === tabId) request.generation = tab.generation;
+    const urls = [...new Set([...known, ...(await pageScripts(tabId))])].filter(
+      (scriptUrl) => /^https?:\/\//.test(scriptUrl),
+    );
+    if (tabs[tabId] !== tab) return 0;
+    queue(tabId, tab, urls);
     await badge(tabId);
     return urls.length;
+  }
+
+  // The page is renderer data: accept only the shape mirror() stores.
+  function restorable(state) {
+    if (!state?.resources || typeof state.resources !== "object") return false;
+    const resources = Object.values(state.resources);
+    return (
+      (state.scannedAt == null || typeof state.scannedAt === "string") &&
+      resources.every(
+        (r) =>
+          typeof r?.url === "string" &&
+          /^https?:\/\//.test(r.url) &&
+          ["scanning", "complete", "error"].includes(r.status) &&
+          (r.error === undefined || typeof r.error === "string") &&
+          Array.isArray(r.results) &&
+          r.results.every(
+            (result) =>
+              result &&
+              typeof result === "object" &&
+              (result.detections === undefined ||
+                Array.isArray(result.detections)) &&
+              (result.vulnerabilities === undefined ||
+                (Array.isArray(result.vulnerabilities) &&
+                  result.vulnerabilities.every(
+                    (v) => v && typeof v === "object",
+                  ))),
+          ),
+      )
+    );
+  }
+
+  // After an idle stop, the page's content script still holds the results this worker lost.
+  function restore(tabId, url) {
+    if (!/^https?:\/\//.test(url || "")) return;
+    const tab = (tabs[tabId] ||= newTab(url));
+    if (tab.observed) return;
+    return (tab.restoring ||= (async () => {
+      let state;
+      try {
+        state = await api.tabs.sendMessage(
+          tabId,
+          { type: "restore" },
+          { frameId: 0 },
+        );
+      } catch {
+        return; // No content script; discover() reads the page instead.
+      }
+      if (tabs[tabId] !== tab || tab.observed || !restorable(state)) return;
+      const interrupted = [];
+      for (const resource of Object.values(state.resources)) {
+        if (tab.resources[resource.url]) continue; // Results scanned since the restart are newer.
+        tab.resources[resource.url] = resource;
+        if (resource.status !== "scanning") continue;
+        if (settings.enabled) interrupted.push(resource.url);
+        else {
+          resource.status = "error";
+          resource.error = "Scan settings changed. Refresh to scan again.";
+        }
+      }
+      tab.scannedAt ||= state.scannedAt;
+      tab.observed = true;
+      mirror(tabId);
+      queue(tabId, tab, interrupted);
+      await badge(tabId);
+    })());
   }
 
   // Tabs loaded before this worker started (install, reload, idle stop) were not watched from navigation.
@@ -455,10 +562,14 @@ function startRuntime(api, engine, options = {}) {
       return;
     const tab = (tabs[tabId] ||= newTab(url));
     tab.discovering = true;
+    await restore(tabId, url);
     // Gives scripts still loading time to reach the page and webRequest before reading it.
-    await new Promise((done) => setTimeout(done, options.discoverDelay ?? 3000));
+    if (!tab.observed)
+      await new Promise((done) =>
+        setTimeout(done, options.discoverDelay ?? 3000),
+      );
     tab.discovering = false;
-    if (tabs[tabId] !== tab || !settings.enabled) return;
+    if (tabs[tabId] !== tab || tab.observed || !settings.enabled) return;
     await rescan(tabId, url);
   }
 
@@ -504,6 +615,12 @@ function startRuntime(api, engine, options = {}) {
     ));
     tab.url = details.url;
   });
+  // Without a copy a watched page looks unwatched after a restart, like the tabs Firefox injects content scripts into at install.
+  api.webNavigation.onDOMContentLoaded.addListener(async (details) => {
+    if (details.frameId !== 0) return;
+    await ready;
+    mirror(details.tabId);
+  });
   api.tabs.onActivated.addListener(({ tabId }) =>
     ready
       .then(() => api.tabs.get(tabId))
@@ -529,6 +646,8 @@ function startRuntime(api, engine, options = {}) {
       await ready;
       if (message.type === "getSnapshot") {
         discover(message.tabId, message.url).catch(reportError);
+        // The first snapshot already has restored results, without waiting for discover's fallback.
+        await restore(message.tabId, message.url);
         return snapshot(message.tabId, message.url);
       }
       if (message.type === "rescan")
@@ -545,17 +664,21 @@ function startRuntime(api, engine, options = {}) {
       if (changed) {
         settingsGeneration++;
         requests.clear();
-        for (const tab of Object.values(tabs))
+        for (const [tabId, tab] of Object.entries(tabs)) {
           for (const resource of Object.values(tab.resources))
             if (resource.status === "scanning") {
               resource.status = "error";
               resource.error =
                 "Scan settings changed. Refresh to scan again.";
             }
+          mirror(tabId);
+        }
       }
       await api.storage.local.set({ settings });
       await icon();
-      await Promise.all(Object.keys(tabs).map(badge));
+      // Includes tabs this worker never saw, so disabling clears badges kept from before a restart.
+      const openTabs = await api.tabs.query({});
+      await Promise.all(openTabs.map((tab) => badge(tab.id)));
       return { settings: { ...settings } };
     })().then(sendResponse, (error) => sendResponse({ error: error.message }));
     return true;

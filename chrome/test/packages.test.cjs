@@ -11,6 +11,7 @@ for (const directory of ["chrome/extension", "chrome/extension-no-func", "dist/f
       manifest.action.default_popup,
       ...Object.values(manifest.icons),
       ...(manifest.background.scripts || [manifest.background.service_worker]),
+      ...manifest.content_scripts.flatMap((script) => script.js),
       ...(manifest.sandbox?.pages || []),
       ...(manifest.permissions.includes("offscreen") ? ["background.html"] : []),
     ];

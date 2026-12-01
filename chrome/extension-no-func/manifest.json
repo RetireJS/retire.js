@@ -21,6 +21,13 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self' ; object-src 'self'"
   },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["js/content.js"],
+      "run_at": "document_start"
+    }
+  ],
   "background": {
     "service_worker": "js/service_worker.js",
     "type": "module"
