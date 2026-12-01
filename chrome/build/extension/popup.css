@@ -684,6 +684,65 @@ li + li .row::before {
   color: var(--label2);
   overflow-wrap: anywhere;
 }
+.md {
+  display: grid;
+  gap: 7px;
+  color: var(--label2);
+  overflow-wrap: anywhere;
+}
+.md > div {
+  display: grid;
+  gap: 7px;
+}
+.md h4,
+.md ul,
+.md ol,
+.md pre {
+  margin: 0;
+}
+.md h4 {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--label);
+}
+.md ul,
+.md ol {
+  padding-left: 18px;
+}
+.md pre {
+  overflow-x: auto;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--fill);
+  font: 11.5px/1.45 var(--mono);
+  color: var(--label);
+}
+.md code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--fill);
+}
+.md pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+.md hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--fill-strong);
+}
+.md a {
+  color: var(--tint);
+}
+.md .more {
+  width: auto;
+  justify-self: start;
+  min-height: 24px;
+  font-size: 12.5px;
+}
 .links {
   display: grid;
   gap: 4px;

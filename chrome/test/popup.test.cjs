@@ -245,3 +245,106 @@ test("popup messaging supports callback Chrome and promise browser APIs, includi
     false,
   );
 });
+
+const plain = (node) => (typeof node === "string" ? node : (node.children || []).map(plain).join(""));
+const tags = (node) => (typeof node === "string" ? [] : [node.tag, ...node.children.flatMap(tags)]);
+
+test("advisory Markdown renders headings, lists, code and links as elements", () => {
+  const sandbox = context();
+  sandbox.text = "## Impact\nUse `eval` and **bold** at https://example.test/a.\n\n- one\n  more\n- two\n\n---\n```js\nx < 1\n```\n[doc](https://example.test/d) \\*plain\\*";
+  const blocks = vm.runInContext("markdown(text)", sandbox).map(([node]) => node);
+  assert.deepEqual(Array.from(blocks, (node) => node.tag), ["h4", "p", "ul", "hr", "pre", "p"]);
+  assert.deepEqual(Array.from(tags(blocks[1])), ["p", "code", "strong", "a"]);
+  assert.equal(blocks[2].children[0].children[0], "one more");
+  assert.equal(blocks[4].children[0].textContent, "x < 1");
+  assert.equal(blocks[5].children[0].href, "https://example.test/d");
+  assert.equal(plain(blocks[5]).endsWith("*plain*"), true);
+});
+
+test("Markdown keeps markup as text and drops non-HTTP(S) links", () => {
+  const sandbox = context();
+  sandbox.text = '<details><summary>Sum</summary>\n<img src=x onerror=alert(1)> [x](javascript:alert(1)) [y](data:text/html,a)\n</details>';
+  const blocks = vm.runInContext("markdown(text)", sandbox).map(([node]) => node);
+  const all = blocks.flatMap(tags);
+  assert.equal(all.includes("a"), false);
+  assert.equal(all.includes("img"), false);
+  assert.match(plain(blocks[1]), /<img src=x onerror=alert\(1\)> \[x\]\(javascript:alert\(1\)\)/);
+  assert.equal(plain(blocks[0]), "Sum");
+});
+
+test("Markdown keeps numbering, code and wrapper-like text, and measures blocks by source offset", () => {
+  const sandbox = context();
+  const run = (text) => {
+    sandbox.text = text;
+    return vm.runInContext("markdown(text)", sandbox);
+  };
+  const blocks = run("1. a\n```sh\nx\n```\n\n2. b\n3. c");
+  assert.deepEqual(Array.from(blocks, ([node]) => node.tag), ["ol", "pre", "ol"]);
+  assert.equal(blocks[2][0].start, 2);
+  assert.equal(blocks[0][1], 5, "first line only");
+  assert.equal(blocks[1][1], 12, "closing fence is counted");
+  assert.equal(run("```\na\n```js\nb\n```")[0][0].children[0].textContent, "a\n```js\nb");
+  const split = run("p1\n- a");
+  assert.deepEqual(Array.from(split, ([, length]) => length), [3, 4]);
+  assert.equal(run("```{{#with x}}\ny\n```")[0][0].children[0].textContent, "{{#with x}}\ny");
+  assert.equal(run("```html\n<details open ontoggle=alert(1)>\n```")[0][0].children[0].textContent, "<details open ontoggle=alert(1)>");
+  assert.equal(run("Payload: `<details open ontoggle=1>` here")[0][0].children[1].textContent, "<details open ontoggle=1>");
+  assert.equal(tags(run("/* a */")[0][0]).includes("em"), false);
+  const quoted = run('<img src="https://a.test/x.png">')[0][0];
+  assert.equal(quoted.children[1].href, "https://a.test/x.png");
+  const label = run("[`f.ts:1`](https://a.test/f)")[0][0].children[0];
+  assert.deepEqual(Array.from(tags(label)), ["a", "code"]);
+  assert.doesNotThrow(() => run(String(123)));
+  assert.doesNotThrow(() => vm.runInContext("description(String({}))", sandbox));
+});
+
+test("every repository advisory description renders quickly into nodes only", () => {
+  const sandbox = context();
+  const repository = JSON.parse(
+    fs.readFileSync(path.join(__dirname, "../../repository/jsrepository-v6-combined.json"), "utf8"),
+  );
+  sandbox.texts = Object.values(repository.advisories).flatMap((library) =>
+    (library.vulnerabilities || []).map((vulnerability) => vulnerability.details).filter(Boolean),
+  );
+  sandbox.texts.push("`".repeat(30000), "*a ".repeat(10000), "http://".repeat(4000), "[".repeat(30000), "_a".repeat(15000));
+  for (const [lead, tail] of [["- ", "a\rb"], ["## ", "a\rb"], ["1.", "a\u2028b"]])
+    sandbox.texts.push(lead + " \t".repeat(15000) + tail);
+  const start = Date.now();
+  const blocks = vm.runInContext("texts.map((text) => markdown(text))", sandbox);
+  assert.ok(Date.now() - start < 2000);
+  assert.ok(sandbox.texts.length > 400);
+  for (const list of blocks)
+    for (const [node, length] of list) {
+      assert.equal(typeof node, "object");
+      assert.equal(typeof length, "number");
+      assert.ok(tags(node).every((tag) => typeof tag === "string"));
+    }
+});
+
+test("descriptions over 800 characters collapse behind Read more", () => {
+  const sandbox = context();
+  const run = (expression) => vm.runInContext(expression, sandbox);
+  assert.equal(run('description("short text").children.length'), 1);
+  sandbox.text = Array.from({ length: 6 }, (_, i) => `${i}${"x".repeat(299)}`).join("\n\n");
+  const box = run("description(text)");
+  const [rest, button] = box.children.slice(-2);
+  assert.equal(box.children.length, 4);
+  assert.equal(rest.children.length, 4);
+  assert.equal(rest.hidden, true);
+  assert.equal(button.textContent, "Read more");
+  assert.equal(button["aria-expanded"], "false");
+  button.onclick();
+  assert.equal(rest.hidden, false);
+  assert.equal(button.textContent, "Show less");
+  assert.equal(button["aria-expanded"], "true");
+  assert.equal(run("description(text)").children.at(-2).hidden, false, "open state survives a re-render");
+  button.onclick();
+  assert.equal(rest.hidden, true);
+  sandbox.text = "x".repeat(900);
+  assert.equal(run("description(text)").children.length, 1, "a single block is always visible");
+  const tags = () => run("description(text)").children.map((child) => child.tag);
+  sandbox.text = `### Impact\n${"x".repeat(900)}\n\nmore`;
+  assert.deepEqual(tags(), ["h4", "p", "div", "button"], "the text under a leading heading is visible");
+  sandbox.text = `${"x".repeat(700)}\n\n### Impact\n${"x".repeat(900)}`;
+  assert.deepEqual(tags(), ["p", "div", "button"], "a trailing heading moves behind Read more");
+});
