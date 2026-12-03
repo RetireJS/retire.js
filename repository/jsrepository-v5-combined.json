@@ -7574,6 +7574,50 @@
             "https://github.com/advisories/GHSA-9v3m-8fp8-mj99",
             "https://github.com/twbs/bootstrap/issues/28236"
           ]
+        },
+        {
+          "atOrAbove": "6.0.0-alpha.1",
+          "below": "6.0.0-alpha.2",
+          "severity": "medium",
+          "cwe": [
+            "CWE-79",
+            "CWE-83"
+          ],
+          "identifiers": {
+            "summary": "Bootstrap: Datepicker data API turns a sanitizer-preserved `data-bs-vcp-options` attribute into executable calendar HTML",
+            "githubID": "GHSA-hhp5-vh47-5858",
+            "CVE": [
+              "CVE-2026-141416"
+            ]
+          },
+          "info": [
+            "https://github.com/twbs/bootstrap/security/advisories/GHSA-hhp5-vh47-5858",
+            "https://github.com/twbs/bootstrap/commit/0710e4096c854c3be6a4a7a2bba404f93d449993",
+            "https://gist.github.com/superboy-zjc/addeea5eb1e971c01274f72185ba9b1c",
+            "https://github.com/twbs/bootstrap/releases/tag/v6.0.0-alpha.2"
+          ]
+        },
+        {
+          "atOrAbove": "6.0.0-alpha.1",
+          "below": "6.0.0-alpha.2",
+          "severity": "medium",
+          "cwe": [
+            "CWE-79",
+            "CWE-83"
+          ],
+          "identifiers": {
+            "summary": "Bootstrap: The Toggler plugin turns sanitizer-approved `data-*` attributes into an executable inline event handler",
+            "githubID": "GHSA-pj28-6c95-2682",
+            "CVE": [
+              "CVE-2026-141468"
+            ]
+          },
+          "info": [
+            "https://github.com/twbs/bootstrap/security/advisories/GHSA-pj28-6c95-2682",
+            "https://github.com/twbs/bootstrap/commit/9598cdc049926a161de7401d4ac05e091e6ed80d",
+            "https://gist.github.com/superboy-zjc/a5fee7d574d970728defaa7aa21aa19b",
+            "https://github.com/twbs/bootstrap/releases/tag/v6.0.0-alpha.2"
+          ]
         }
       ],
       "extractors": {
