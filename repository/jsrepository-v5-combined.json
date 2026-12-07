@@ -18037,6 +18037,132 @@
         ]
       }
     },
+    "gsap": {
+      "vulnerabilities": [
+        {
+          "below": "3.6.0",
+          "severity": "high",
+          "cwe": [
+            "CWE-1321",
+            "CWE-400"
+          ],
+          "identifiers": {
+            "summary": "Prototype pollution in gsap",
+            "githubID": "GHSA-6g8v-hpgw-h2v7",
+            "CVE": [
+              "CVE-2020-28478"
+            ]
+          },
+          "info": [
+            "https://github.com/advisories/GHSA-6g8v-hpgw-h2v7",
+            "https://nvd.nist.gov/vuln/detail/CVE-2020-28478",
+            "https://github.com/greensock/GSAP/releases/tag/3.6.0"
+          ]
+        }
+      ],
+      "extractors": {
+        "filename": [
+          "gsap-(§§version§§)(?:\\.min)?\\.js"
+        ],
+        "filecontent": [
+          "\\* GSAP (§§version§§)",
+          "Tween\\.version = Timeline\\.version = gsap\\.version = \"(§§version§§)\"",
+          "\\(\"snap\",[\\w$]{1,4}\\)\\)(?:\\|\\|[\\w$]{1,4})?[;,][\\w$]{1,4}\\.version=[\\w$]{1,4}\\.version=[\\w$]{1,4}\\.version=\"(§§version§§)\"",
+          "_notifyPluginsOfEnabled=[\\w$]{1,3}\\._lazy=!1,[\\w$]{1,3}\\.version=\"(§§version§§)\""
+        ],
+        "uri": [
+          "/gsap/(§§version§§)/(?:gsap|TweenMax|TweenLite)(?:\\.min)?\\.js",
+          "/gsap@(§§version§§)/"
+        ]
+      }
+    },
+    "preact": {
+      "vulnerabilities": [
+        {
+          "atOrAbove": "10.0.0-alpha.0",
+          "below": "10.0.0-beta.1",
+          "severity": "medium",
+          "cwe": [
+            "CWE-74"
+          ],
+          "identifiers": {
+            "summary": "HTML Injection in preact",
+            "githubID": "GHSA-cg48-9hh2-x6mx"
+          },
+          "info": [
+            "https://github.com/advisories/GHSA-cg48-9hh2-x6mx",
+            "https://github.com/preactjs/preact/pull/1528",
+            "https://github.com/preactjs/preact/releases/tag/10.0.0-beta.1"
+          ]
+        },
+        {
+          "atOrAbove": "10.26.5",
+          "below": "10.26.10",
+          "severity": "high",
+          "cwe": [
+            "CWE-843"
+          ],
+          "identifiers": {
+            "summary": "Preact has JSON VNode Injection issue",
+            "githubID": "GHSA-36hm-qxxp-pg3m",
+            "CVE": [
+              "CVE-2026-22028"
+            ]
+          },
+          "info": [
+            "https://github.com/preactjs/preact/security/advisories/GHSA-36hm-qxxp-pg3m",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-22028"
+          ]
+        },
+        {
+          "atOrAbove": "10.27.0",
+          "below": "10.27.3",
+          "severity": "high",
+          "cwe": [
+            "CWE-843"
+          ],
+          "identifiers": {
+            "summary": "Preact has JSON VNode Injection issue",
+            "githubID": "GHSA-36hm-qxxp-pg3m",
+            "CVE": [
+              "CVE-2026-22028"
+            ]
+          },
+          "info": [
+            "https://github.com/preactjs/preact/security/advisories/GHSA-36hm-qxxp-pg3m",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-22028"
+          ]
+        },
+        {
+          "atOrAbove": "10.28.0",
+          "below": "10.28.2",
+          "severity": "high",
+          "cwe": [
+            "CWE-843"
+          ],
+          "identifiers": {
+            "summary": "Preact has JSON VNode Injection issue",
+            "githubID": "GHSA-36hm-qxxp-pg3m",
+            "CVE": [
+              "CVE-2026-22028"
+            ]
+          },
+          "info": [
+            "https://github.com/preactjs/preact/security/advisories/GHSA-36hm-qxxp-pg3m",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-22028"
+          ]
+        }
+      ],
+      "extractors": {
+        "filename": [
+          "preact-(§§version§§)(?:\\.min|\\.module|\\.umd)?\\.m?js"
+        ],
+        "uri": [
+          "/preact/(§§version§§)/preact(?:\\.min|\\.module|\\.umd)?\\.m?js",
+          "/preact@(§§version§§)/"
+        ]
+      }
+    },
     "dont check": {
       "licenses": [],
       "vulnerabilities": [],
