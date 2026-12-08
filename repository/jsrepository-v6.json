@@ -18471,7 +18471,6 @@
         "below": "3.6.0",
         "severity": "high",
         "cwe": [
-          "CWE-1321",
           "CWE-400"
         ],
         "identifiers": {
