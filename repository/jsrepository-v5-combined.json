@@ -17734,6 +17734,54 @@
           ]
         },
         {
+          "atOrAbove": "0",
+          "below": "7.6.6",
+          "severity": "low",
+          "cwe": [
+            "CWE-130"
+          ],
+          "identifiers": {
+            "summary": "protobufjs: Malformed protobuf input can be decoded across field and message boundaries",
+            "githubID": "GHSA-85hq-9rm8-3w8q",
+            "CVE": [
+              "CVE-2026-137193"
+            ]
+          },
+          "info": [
+            "https://github.com/protobufjs/protobuf.js/security/advisories/GHSA-85hq-9rm8-3w8q",
+            "https://github.com/protobufjs/protobuf.js/pull/2420",
+            "https://github.com/protobufjs/protobuf.js/pull/2422",
+            "https://github.com/protobufjs/protobuf.js/commit/1650d74c287641a271028efecfa1248ceb4cb452",
+            "https://github.com/protobufjs/protobuf.js/commit/d3db676fd732cf8db976174576280f26614fbc79",
+            "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v7.6.6",
+            "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v8.8.0"
+          ]
+        },
+        {
+          "atOrAbove": "0",
+          "below": "7.6.6",
+          "severity": "medium",
+          "cwe": [
+            "CWE-674"
+          ],
+          "identifiers": {
+            "summary": "protobufjs: Unbounded recursion in Any.fromObject conversion",
+            "githubID": "GHSA-vr58-973w-rrxh",
+            "CVE": [
+              "CVE-2026-137194"
+            ]
+          },
+          "info": [
+            "https://github.com/protobufjs/protobuf.js/security/advisories/GHSA-vr58-973w-rrxh",
+            "https://github.com/protobufjs/protobuf.js/pull/2419",
+            "https://github.com/protobufjs/protobuf.js/pull/2422",
+            "https://github.com/protobufjs/protobuf.js/commit/3dd064e3e7ed0fad6e134947d0cd0287ac58ddbd",
+            "https://github.com/protobufjs/protobuf.js/commit/d3db676fd732cf8db976174576280f26614fbc79",
+            "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v7.6.6",
+            "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v8.8.0"
+          ]
+        },
+        {
           "atOrAbove": "8.0.0",
           "below": "8.0.1",
           "severity": "critical",
@@ -18011,6 +18059,75 @@
             "https://github.com/protobufjs/protobuf.js/commit/fa5c73add738ceb471e74da8cc2f3727c3d0a69f",
             "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v7.6.5",
             "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v8.6.6"
+          ]
+        },
+        {
+          "atOrAbove": "8.0.0",
+          "below": "8.8.0",
+          "severity": "low",
+          "cwe": [
+            "CWE-130"
+          ],
+          "identifiers": {
+            "summary": "protobufjs: Malformed protobuf input can be decoded across field and message boundaries",
+            "githubID": "GHSA-85hq-9rm8-3w8q",
+            "CVE": [
+              "CVE-2026-137193"
+            ]
+          },
+          "info": [
+            "https://github.com/protobufjs/protobuf.js/security/advisories/GHSA-85hq-9rm8-3w8q",
+            "https://github.com/protobufjs/protobuf.js/pull/2420",
+            "https://github.com/protobufjs/protobuf.js/pull/2422",
+            "https://github.com/protobufjs/protobuf.js/commit/1650d74c287641a271028efecfa1248ceb4cb452",
+            "https://github.com/protobufjs/protobuf.js/commit/d3db676fd732cf8db976174576280f26614fbc79",
+            "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v7.6.6",
+            "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v8.8.0"
+          ]
+        },
+        {
+          "atOrAbove": "8.0.0",
+          "below": "8.8.0",
+          "severity": "medium",
+          "cwe": [
+            "CWE-674"
+          ],
+          "identifiers": {
+            "summary": "protobufjs: Unbounded recursion in Any.fromObject conversion",
+            "githubID": "GHSA-vr58-973w-rrxh",
+            "CVE": [
+              "CVE-2026-137194"
+            ]
+          },
+          "info": [
+            "https://github.com/protobufjs/protobuf.js/security/advisories/GHSA-vr58-973w-rrxh",
+            "https://github.com/protobufjs/protobuf.js/pull/2419",
+            "https://github.com/protobufjs/protobuf.js/pull/2422",
+            "https://github.com/protobufjs/protobuf.js/commit/3dd064e3e7ed0fad6e134947d0cd0287ac58ddbd",
+            "https://github.com/protobufjs/protobuf.js/commit/d3db676fd732cf8db976174576280f26614fbc79",
+            "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v7.6.6",
+            "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v8.8.0"
+          ]
+        },
+        {
+          "atOrAbove": "8.2.0",
+          "below": "8.8.0",
+          "severity": "medium",
+          "cwe": [
+            "CWE-400"
+          ],
+          "identifiers": {
+            "summary": "protobufjs: Denial of service from oversized integer literals in ProtoJSON and Text Format",
+            "githubID": "GHSA-v773-3wx6-qc35",
+            "CVE": [
+              "CVE-2026-137192"
+            ]
+          },
+          "info": [
+            "https://github.com/protobufjs/protobuf.js/security/advisories/GHSA-v773-3wx6-qc35",
+            "https://github.com/protobufjs/protobuf.js/pull/2418",
+            "https://github.com/protobufjs/protobuf.js/commit/9f0bc7424c6ba0d636130c95aeb94d3661f13991",
+            "https://github.com/protobufjs/protobuf.js/releases/tag/protobufjs-v8.8.0"
           ]
         }
       ],
