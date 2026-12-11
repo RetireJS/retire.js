@@ -167,7 +167,7 @@
           };
         }
         async function badge(tabId) {
-          if (tabId < 0) return;
+          if (tabId < 0 || settings.enabled && !tabs[tabId]) return;
           const count = snapshot(tabId).vulnerableCount;
           try {
             await api.action.setBadgeText({
@@ -183,6 +183,30 @@
               settings.enabled ? "icons/icon48.png" : "icons/icon_bw48.png"
             )
           });
+        }
+        const mirrors = {};
+        async function mirror(tabId) {
+          if (tabId in mirrors) {
+            mirrors[tabId] = true;
+            return;
+          }
+          do {
+            mirrors[tabId] = false;
+            const tab = tabs[tabId];
+            if (!tab?.observed) break;
+            try {
+              await api.tabs.sendMessage(
+                Number(tabId),
+                {
+                  type: "store",
+                  state: { resources: tab.resources, scannedAt: tab.scannedAt }
+                },
+                { frameId: 0 }
+              );
+            } catch {
+            }
+          } while (mirrors[tabId]);
+          delete mirrors[tabId];
         }
         const ready = (async () => {
           const local = await api.storage.local.get(["settings", "repository"]);
@@ -248,9 +272,12 @@
           if (request.generation !== tab.generation || details.timeStamp < tab.startedAt) {
             return;
           }
+          if (!tab.observed && !tab.restoring)
+            api.tabs.get(details.tabId).then((page) => restore(page.id, page.url)).catch(reportError);
           const settingEpoch = settingsGeneration;
           const resource = { url: details.url, status: "scanning", results: [] };
           tab.resources[details.url] = resource;
+          mirror(details.tabId);
           const current = () => settings.enabled && settingsGeneration === settingEpoch && tabs[details.tabId] === tab && tab.resources[details.url] === resource;
           try {
             await refreshRepository();
@@ -335,6 +362,7 @@
           }
           if (current()) {
             tab.scannedAt = (/* @__PURE__ */ new Date()).toISOString();
+            mirror(details.tabId);
             await badge(details.tabId);
           }
         }
@@ -351,16 +379,7 @@
             return [];
           }
         }
-        async function rescan(tabId, url) {
-          const known = Object.keys(tabs[tabId]?.resources || {});
-          const tab = tabs[tabId] = newTab(tabs[tabId]?.url || url);
-          tab.observed = true;
-          for (const request of requests.values())
-            if (request.tabId === tabId) request.generation = tab.generation;
-          const urls = [.../* @__PURE__ */ new Set([...known, ...await pageScripts(tabId)])].filter(
-            (scriptUrl) => /^https?:\/\//.test(scriptUrl)
-          );
-          if (tabs[tabId] !== tab) return 0;
+        function queue(tabId, tab, urls) {
           for (const scriptUrl of urls) {
             const requestId = crypto.randomUUID();
             requests.set(requestId, { generation: tab.generation, tabId });
@@ -372,8 +391,66 @@
               timeStamp: tab.startedAt
             }).catch(reportError);
           }
+        }
+        async function rescan(tabId, url) {
+          const known = Object.keys(tabs[tabId]?.resources || {});
+          const tab = tabs[tabId] = newTab(tabs[tabId]?.url || url);
+          tab.observed = true;
+          mirror(tabId);
+          for (const request of requests.values())
+            if (request.tabId === tabId) request.generation = tab.generation;
+          const urls = [.../* @__PURE__ */ new Set([...known, ...await pageScripts(tabId)])].filter(
+            (scriptUrl) => /^https?:\/\//.test(scriptUrl)
+          );
+          if (tabs[tabId] !== tab) return 0;
+          queue(tabId, tab, urls);
           await badge(tabId);
           return urls.length;
+        }
+        function restorable(state) {
+          if (!state?.resources || typeof state.resources !== "object") return false;
+          const resources = Object.values(state.resources);
+          return (state.scannedAt == null || typeof state.scannedAt === "string") && resources.every(
+            (r) => typeof r?.url === "string" && /^https?:\/\//.test(r.url) && ["scanning", "complete", "error"].includes(r.status) && (r.error === void 0 || typeof r.error === "string") && Array.isArray(r.results) && r.results.every(
+              (result) => result && typeof result === "object" && (result.detections === void 0 || Array.isArray(result.detections)) && (result.vulnerabilities === void 0 || Array.isArray(result.vulnerabilities) && result.vulnerabilities.every(
+                (v) => v && typeof v === "object"
+              ))
+            )
+          );
+        }
+        function restore(tabId, url) {
+          if (!/^https?:\/\//.test(url || "")) return;
+          const tab = tabs[tabId] ||= newTab(url);
+          if (tab.observed) return;
+          return tab.restoring ||= (async () => {
+            let state;
+            try {
+              state = await api.tabs.sendMessage(
+                tabId,
+                { type: "restore" },
+                { frameId: 0 }
+              );
+            } catch {
+              return;
+            }
+            if (tabs[tabId] !== tab || tab.observed || !restorable(state)) return;
+            const interrupted = [];
+            for (const resource of Object.values(state.resources)) {
+              if (tab.resources[resource.url]) continue;
+              tab.resources[resource.url] = resource;
+              if (resource.status !== "scanning") continue;
+              if (settings.enabled) interrupted.push(resource.url);
+              else {
+                resource.status = "error";
+                resource.error = "Scan settings changed. Refresh to scan again.";
+              }
+            }
+            tab.scannedAt ||= state.scannedAt;
+            tab.observed = true;
+            mirror(tabId);
+            queue(tabId, tab, interrupted);
+            await badge(tabId);
+          })();
         }
         async function discover(tabId, url) {
           const known = tabs[tabId];
@@ -381,9 +458,13 @@
             return;
           const tab = tabs[tabId] ||= newTab(url);
           tab.discovering = true;
-          await new Promise((done) => setTimeout(done, options.discoverDelay ?? 3e3));
+          await restore(tabId, url);
+          if (!tab.observed)
+            await new Promise(
+              (done) => setTimeout(done, options.discoverDelay ?? 3e3)
+            );
           tab.discovering = false;
-          if (tabs[tabId] !== tab || !settings.enabled) return;
+          if (tabs[tabId] !== tab || tab.observed || !settings.enabled) return;
           await rescan(tabId, url);
         }
         api.webRequest.onBeforeRequest.addListener(
@@ -428,6 +509,11 @@
           );
           tab.url = details.url;
         });
+        api.webNavigation.onDOMContentLoaded.addListener(async (details) => {
+          if (details.frameId !== 0) return;
+          await ready;
+          mirror(details.tabId);
+        });
         api.tabs.onActivated.addListener(
           ({ tabId }) => ready.then(() => api.tabs.get(tabId)).then((tab) => discover(tab.id, tab.url)).catch(reportError)
         );
@@ -446,6 +532,7 @@
             await ready;
             if (message.type === "getSnapshot") {
               discover(message.tabId, message.url).catch(reportError);
+              await restore(message.tabId, message.url);
               return snapshot(message.tabId, message.url);
             }
             if (message.type === "rescan")
@@ -459,16 +546,19 @@
             if (changed) {
               settingsGeneration++;
               requests.clear();
-              for (const tab of Object.values(tabs))
+              for (const [tabId, tab] of Object.entries(tabs)) {
                 for (const resource of Object.values(tab.resources))
                   if (resource.status === "scanning") {
                     resource.status = "error";
                     resource.error = "Scan settings changed. Refresh to scan again.";
                   }
+                mirror(tabId);
+              }
             }
             await api.storage.local.set({ settings });
             await icon();
-            await Promise.all(Object.keys(tabs).map(badge));
+            const openTabs = await api.tabs.query({});
+            await Promise.all(openTabs.map((tab) => badge(tab.id)));
             return { settings: { ...settings } };
           })().then(sendResponse, (error) => sendResponse({ error: error.message }));
           return true;

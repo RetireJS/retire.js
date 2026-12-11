@@ -63,7 +63,9 @@ async function connect(url) {
   };
 }
 async function main() {
+  let scriptRequests = 0;
   const server = http.createServer((request, response) => {
+    if (request.url.endsWith(".js")) scriptRequests++;
     if (request.url === "/jquery-1.12.4.js") {
       response.setHeader("Content-Type", "application/javascript");
       response.end(
@@ -166,7 +168,7 @@ async function main() {
     ).targetId;
     await client.send("Target.activateTarget", { targetId });
     await evaluate("chrome.action.openPopup()", workerSession);
-    const popupTarget = (
+    let popupTarget = (
       await until(
         async () =>
           (await client.send("Target.getTargets")).targetInfos.find(
@@ -175,7 +177,7 @@ async function main() {
         "action popup target",
       )
     ).targetId;
-    const popupSession = (
+    let popupSession = (
       await client.send("Target.attachToTarget", {
         targetId: popupTarget,
         flatten: true,
@@ -228,6 +230,77 @@ async function main() {
       path.join(output, "snapshot.json"),
       JSON.stringify(snapshot, null, 2),
     );
+    // The browser stops an idle worker; the badge stays and the page's content script still has the results.
+    const badgeText = () =>
+      evaluate(
+        '(async()=>{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});return chrome.action.getBadgeText({tabId:tab.id})})()',
+        popupSession,
+      );
+    const badge = await badgeText();
+    assert.match(badge, /^[1-9]/);
+    await evaluate("globalThis.smokeBeforeStop = true", workerSession);
+    await delay(500); // lets the last copy of the results reach the page
+    const requestsBeforeStop = scriptRequests;
+    await client.send("Target.closeTarget", { targetId: popupTarget });
+    await client.send("Target.closeTarget", { targetId: worker.targetId });
+    await until(
+      async () =>
+        !(await client.send("Target.getTargets")).targetInfos.some(
+          (t) => t.targetId === worker.targetId,
+        ),
+      "service worker stopped",
+    );
+    const tab = (
+      await client.send("Target.getTargets", { filter: [{ type: "tab" }] })
+    ).targetInfos.find((t) => t.url === "http://127.0.0.1:8767/");
+    await client.send("Extensions.triggerAction", {
+      id: new URL(worker.url).host,
+      targetId: tab.targetId,
+    });
+    popupTarget = (
+      await until(
+        async () =>
+          (await client.send("Target.getTargets")).targetInfos.find(
+            (t) => t.url === new URL("/popup.html", worker.url).href,
+          ),
+        "reopened popup target",
+      )
+    ).targetId;
+    popupSession = (
+      await client.send("Target.attachToTarget", {
+        targetId: popupTarget,
+        flatten: true,
+      })
+    ).sessionId;
+    await client.send("Runtime.enable", {}, popupSession);
+    await client.send("Page.enable", {}, popupSession);
+    const restored = await evaluate(
+      '(async()=>{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});return await chrome.runtime.sendMessage({type:"getSnapshot",tabId:tab.id,url:tab.url})})()',
+      popupSession,
+    );
+    assert.deepEqual(
+      restored.resources.map((r) => [r.url, r.results.map((x) => x.component)]),
+      snapshot.resources.map((r) => [r.url, r.results.map((x) => x.component)]),
+    );
+    assert.equal(restored.totalVulns, snapshot.totalVulns);
+    const restarted = (await client.send("Target.getTargets")).targetInfos.find(
+      (t) => t.type === "service_worker" && t.url === worker.url,
+    );
+    const restartedSession = (
+      await client.send("Target.attachToTarget", {
+        targetId: restarted.targetId,
+        flatten: true,
+      })
+    ).sessionId;
+    assert.equal(
+      await evaluate("globalThis.smokeBeforeStop", restartedSession),
+      undefined,
+      "the service worker restarted",
+    );
+    await delay(4000); // past discover's 3 second fallback
+    assert.equal(scriptRequests, requestsBeforeStop, "page scripts were not downloaded again");
+    assert.equal(await badgeText(), badge);
+    console.log("Restored after a service worker stop:", { badge, requests: scriptRequests });
     await until(
       () =>
         evaluate(
@@ -397,7 +470,7 @@ async function main() {
       "unsupported page state",
     );
     console.log(
-      "PASS: real detection, native 600×600 popup, search/counts, copy/fallback, full JSON export, settings, unsupported page, no runtime exceptions; screenshots in",
+      "PASS: real detection, results restored after a service worker stop, native 600×600 popup, search/counts, copy/fallback, full JSON export, settings, unsupported page, no runtime exceptions; screenshots in",
       output,
     );
   } finally {
