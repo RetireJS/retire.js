@@ -142,25 +142,40 @@ function check(results, repo) {
 }
 
 function isAtOrAbove(version1, version2) {
-  var v1 = version1.split(/[\.\-+]/g);
-  var v2 = version2.split(/[\.\-+]/g);
+  var v1 = toComparableParts(version1);
+  var v2 = toComparableParts(version2);
   var l = v1.length > v2.length ? v1.length : v2.length;
   for (var i = 0; i < l; i++) {
-    var v1_c = toComparable(v1[i]);
-    var v2_c = toComparable(v2[i]);
-    if (typeof v1_c !== typeof v2_c) return typeof v1_c === 'number';
-    if (v1_c > v2_c) return true;
-    if (v1_c < v2_c) return false;
+    var v1_c = v1[i] || RELEASE_ZERO;
+    var v2_c = v2[i] || RELEASE_ZERO;
+    if (v1_c.rank !== v2_c.rank) return v1_c.rank > v2_c.rank;
+    if (v1_c.value > v2_c.value) return true;
+    if (v1_c.value < v2_c.value) return false;
   }
   return true;
 }
 
-function toComparable(n) {
-  if (!isDefined(n)) return 0;
-  if (n.match(/^[0-9]+$/)) {
-    return parseInt(n, 10);
+// Ranks, lowest first:
+// 0 - numeric identifier directly after "-" (semver pre-release, e.g. 1.8.3-1 < 1.8.3)
+// 1 - textual identifier (e.g. beta, rc, aem)
+// 2 - numeric identifier (including missing parts, treated as 0)
+// "+" (semver build metadata) is treated as a plain separator, so 1.8.3+1 > 1.8.3
+var RELEASE_ZERO = { rank: 2, value: 0 };
+
+function toComparableParts(version) {
+  // Capturing split keeps separators: ['1', '.', '8', '.', '3', '-', '1']
+  var tokens = version.split(/([\.\-+])/);
+  var parts = [];
+  for (var i = 0; i < tokens.length; i += 2) {
+    var part = tokens[i];
+    var separator = tokens[i - 1];
+    if (part.match(/^[0-9]+$/)) {
+      parts.push({ rank: separator === '-' ? 0 : 2, value: parseInt(part, 10) });
+    } else {
+      parts.push({ rank: 1, value: part });
+    }
   }
-  return n;
+  return parts;
 }
 
 //------- External API -------
