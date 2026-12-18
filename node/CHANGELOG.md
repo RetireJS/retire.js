@@ -1,5 +1,11 @@
 # Changelog
 
+## [6.1.3]
+
+### Bugfixes
+
+- Versions with a numeric SemVer pre-release identifier (e.g. `1.8.3-1`) were compared as if they were higher than the release (`1.8.3.1`), so `below: 1.8.3` would miss them and `atOrAbove: 1.8.3` would wrongly match them. A number directly after `-` is now treated as a pre-release, so `1.8.3-1` sorts before `1.8.3`. Build metadata (`1.8.3+1`) still sorts after the release.
+
 ## [6.1.2]
 
 ### Bugfixes
