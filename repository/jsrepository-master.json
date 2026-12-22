@@ -4368,7 +4368,7 @@
       {
         "ranges": [
           {
-            "atOrAbove": "4.0.0",
+            "atOrAbove": "3.0.0",
             "below": "4.7.9"
           }
         ],
@@ -4394,7 +4394,7 @@
       {
         "ranges": [
           {
-            "atOrAbove": "4.0.0",
+            "atOrAbove": "3.0.0",
             "below": "4.7.9"
           }
         ],
@@ -4514,7 +4514,7 @@
       {
         "ranges": [
           {
-            "atOrAbove": "4.0.0",
+            "atOrAbove": "3.0.0",
             "below": "4.7.9"
           }
         ],
@@ -4540,7 +4540,7 @@
       {
         "ranges": [
           {
-            "atOrAbove": "4.0.0",
+            "atOrAbove": "0",
             "below": "4.7.9"
           }
         ],
@@ -4621,7 +4621,7 @@
       {
         "ranges": [
           {
-            "atOrAbove": "4.0.0",
+            "atOrAbove": "0",
             "below": "4.7.10"
           }
         ],
