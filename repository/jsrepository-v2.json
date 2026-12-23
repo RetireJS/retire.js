@@ -5157,7 +5157,29 @@
         ]
       },
       {
-        "atOrAbove": "4.0.0",
+        "atOrAbove": "0",
+        "below": "4.7.9",
+        "severity": "high",
+        "cwe": [
+          "CWE-116",
+          "CWE-79",
+          "CWE-94"
+        ],
+        "identifiers": {
+          "summary": "The Handlebars CLI precompiler is vulnerable to code injection through multiple unsanitized inputs: template file names, the namespace (-n), CommonJS path (-c), and AMD path (-h) options are all interpolated into generated JavaScript without escaping. An attacker who controls these values can inject arbitrary JavaScript that executes when the generated bundle is loaded.",
+          "githubID": "GHSA-xjpj-3mr7-gcpf",
+          "CVE": [
+            "CVE-2026-33941"
+          ]
+        },
+        "info": [
+          "https://github.com/handlebars-lang/handlebars.js/security/advisories/GHSA-xjpj-3mr7-gcpf",
+          "https://github.com/handlebars-lang/handlebars.js/commit/68d8df5a88e0a26fe9e6084c5c6aaebe67b07da2",
+          "https://github.com/handlebars-lang/handlebars.js/releases/tag/v4.7.9"
+        ]
+      },
+      {
+        "atOrAbove": "3.0.0",
         "below": "4.7.9",
         "severity": "medium",
         "cwe": [
@@ -5178,7 +5200,7 @@
         ]
       },
       {
-        "atOrAbove": "4.0.0",
+        "atOrAbove": "3.0.0",
         "below": "4.7.9",
         "severity": "critical",
         "cwe": [
@@ -5194,6 +5216,27 @@
         },
         "info": [
           "https://github.com/handlebars-lang/handlebars.js/security/advisories/GHSA-2w6w-674q-4c4q",
+          "https://github.com/handlebars-lang/handlebars.js/commit/68d8df5a88e0a26fe9e6084c5c6aaebe67b07da2",
+          "https://github.com/handlebars-lang/handlebars.js/releases/tag/v4.7.9"
+        ]
+      },
+      {
+        "atOrAbove": "3.0.0",
+        "below": "4.7.9",
+        "severity": "high",
+        "cwe": [
+          "CWE-843",
+          "CWE-94"
+        ],
+        "identifiers": {
+          "summary": "Handlebars is vulnerable to Remote Code Execution through dynamic partial lookups. A crafted object with call: true placed in the template context bypasses resolvePartial() guards and causes the runtime to compile the object as a Handlebars AST via env.compile(), executing injected JavaScript on the server.",
+          "githubID": "GHSA-xhpv-hc6g-r9c6",
+          "CVE": [
+            "CVE-2026-33940"
+          ]
+        },
+        "info": [
+          "https://github.com/handlebars-lang/handlebars.js/security/advisories/GHSA-xhpv-hc6g-r9c6",
           "https://github.com/handlebars-lang/handlebars.js/commit/68d8df5a88e0a26fe9e6084c5c6aaebe67b07da2",
           "https://github.com/handlebars-lang/handlebars.js/releases/tag/v4.7.9"
         ]
@@ -5257,49 +5300,6 @@
         ]
       },
       {
-        "atOrAbove": "4.0.0",
-        "below": "4.7.9",
-        "severity": "high",
-        "cwe": [
-          "CWE-843",
-          "CWE-94"
-        ],
-        "identifiers": {
-          "summary": "Handlebars is vulnerable to Remote Code Execution through dynamic partial lookups. A crafted object with call: true placed in the template context bypasses resolvePartial() guards and causes the runtime to compile the object as a Handlebars AST via env.compile(), executing injected JavaScript on the server.",
-          "githubID": "GHSA-xhpv-hc6g-r9c6",
-          "CVE": [
-            "CVE-2026-33940"
-          ]
-        },
-        "info": [
-          "https://github.com/handlebars-lang/handlebars.js/security/advisories/GHSA-xhpv-hc6g-r9c6",
-          "https://github.com/handlebars-lang/handlebars.js/commit/68d8df5a88e0a26fe9e6084c5c6aaebe67b07da2",
-          "https://github.com/handlebars-lang/handlebars.js/releases/tag/v4.7.9"
-        ]
-      },
-      {
-        "atOrAbove": "4.0.0",
-        "below": "4.7.9",
-        "severity": "high",
-        "cwe": [
-          "CWE-116",
-          "CWE-79",
-          "CWE-94"
-        ],
-        "identifiers": {
-          "summary": "The Handlebars CLI precompiler is vulnerable to code injection through multiple unsanitized inputs: template file names, the namespace (-n), CommonJS path (-c), and AMD path (-h) options are all interpolated into generated JavaScript without escaping. An attacker who controls these values can inject arbitrary JavaScript that executes when the generated bundle is loaded.",
-          "githubID": "GHSA-xjpj-3mr7-gcpf",
-          "CVE": [
-            "CVE-2026-33941"
-          ]
-        },
-        "info": [
-          "https://github.com/handlebars-lang/handlebars.js/security/advisories/GHSA-xjpj-3mr7-gcpf",
-          "https://github.com/handlebars-lang/handlebars.js/commit/68d8df5a88e0a26fe9e6084c5c6aaebe67b07da2",
-          "https://github.com/handlebars-lang/handlebars.js/releases/tag/v4.7.9"
-        ]
-      },
-      {
         "atOrAbove": "4.6.0",
         "below": "4.7.9",
         "severity": "medium",
@@ -5313,6 +5313,27 @@
         "info": [
           "https://github.com/handlebars-lang/handlebars.js/security/advisories/GHSA-7rx3-28cr-v5wh",
           "https://github.com/handlebars-lang/handlebars.js/releases/tag/v4.7.9"
+        ]
+      },
+      {
+        "atOrAbove": "0",
+        "below": "4.7.10",
+        "severity": "medium",
+        "cwe": [
+          "CWE-116"
+        ],
+        "identifiers": {
+          "summary": "Handlebars: JavaScript Injection via Unsafe Inline Embedding of Precompiled Templates",
+          "githubID": "GHSA-xw65-4hp5-5hc7",
+          "CVE": [
+            "CVE-2026-106444"
+          ]
+        },
+        "info": [
+          "https://github.com/handlebars-lang/handlebars.js/security/advisories/GHSA-xw65-4hp5-5hc7",
+          "https://github.com/handlebars-lang/handlebars.js/pull/2185",
+          "https://github.com/handlebars-lang/handlebars.js/commit/609d1b11c833c9a3e00f56f2f34d22f425446725",
+          "https://github.com/handlebars-lang/handlebars.js/releases/tag/v4.7.10"
         ]
       },
       {
@@ -5356,27 +5377,6 @@
           "https://github.com/handlebars-lang/handlebars.js/security/advisories/GHSA-8r5x-fm3f-whwj",
           "https://github.com/handlebars-lang/handlebars.js/pull/2185",
           "https://github.com/handlebars-lang/handlebars.js/commit/703fdcc5fd6cc8d1cc0c33cc19de40c467c4b8d2",
-          "https://github.com/handlebars-lang/handlebars.js/releases/tag/v4.7.10"
-        ]
-      },
-      {
-        "atOrAbove": "4.0.0",
-        "below": "4.7.10",
-        "severity": "medium",
-        "cwe": [
-          "CWE-116"
-        ],
-        "identifiers": {
-          "summary": "Handlebars: JavaScript Injection via Unsafe Inline Embedding of Precompiled Templates",
-          "githubID": "GHSA-xw65-4hp5-5hc7",
-          "CVE": [
-            "CVE-2026-106444"
-          ]
-        },
-        "info": [
-          "https://github.com/handlebars-lang/handlebars.js/security/advisories/GHSA-xw65-4hp5-5hc7",
-          "https://github.com/handlebars-lang/handlebars.js/pull/2185",
-          "https://github.com/handlebars-lang/handlebars.js/commit/609d1b11c833c9a3e00f56f2f34d22f425446725",
           "https://github.com/handlebars-lang/handlebars.js/releases/tag/v4.7.10"
         ]
       }
@@ -10424,6 +10424,29 @@
           "https://github.com/axios/axios/pull/11141",
           "https://github.com/axios/axios/commit/d19040bda7a8be2f82c3c6e1a5bc03917daee39a",
           "https://github.com/axios/axios/releases/tag/v1.20.0"
+        ]
+      },
+      {
+        "atOrAbove": "1.7.6",
+        "below": "1.21.0",
+        "severity": "high",
+        "cwe": [
+          "CWE-1321"
+        ],
+        "identifiers": {
+          "summary": "axios: Prototype-polluted unsubscribe causes an uncaught exception in fetch signal cleanup",
+          "githubID": "GHSA-6746-99mh-37fc",
+          "CVE": [
+            "CVE-2026-139876"
+          ]
+        },
+        "info": [
+          "https://github.com/axios/axios/security/advisories/GHSA-6746-99mh-37fc",
+          "https://github.com/axios/axios/pull/11242",
+          "https://github.com/axios/axios/commit/2498c233438eb72c9a9ee8540ded19c6ef4224fa",
+          "https://github.com/axios/axios/blob/v1.20.0/lib/helpers/composeSignals.js#L36-L46",
+          "https://github.com/axios/axios/releases/tag/v1.21.0",
+          "https://www.vulncheck.com/advisories/axios-1.7.6-before-1.21.0-denial-of-service-via-prototype-polluted-unsubscribe"
         ]
       }
     ],
@@ -17907,7 +17930,33 @@
     }
   },
   "es-toolkit": {
-    "vulnerabilities": [],
+    "vulnerabilities": [
+      {
+        "atOrAbove": "1.26.0",
+        "below": "1.53.1",
+        "severity": "high",
+        "cwe": [
+          "CWE-1336",
+          "CWE-94",
+          "CWE-95"
+        ],
+        "identifiers": {
+          "summary": "es-toolkit `compat` `template` compiles attacker-controlled options into executable source (three injection sites)",
+          "githubID": "GHSA-mc5p-3gj7-h877",
+          "CVE": [
+            "CVE-2026-144776"
+          ]
+        },
+        "info": [
+          "https://github.com/toss/es-toolkit/security/advisories/GHSA-mc5p-3gj7-h877",
+          "https://github.com/toss/es-toolkit/commit/7204b9b47cfb07e1ada0b0aa6d089660d1b51693",
+          "https://github.com/toss/es-toolkit/releases/tag/v1.53.1",
+          "https://vuldb.com/cve/CVE-2026-144776",
+          "https://vuldb.com/submit/1083877",
+          "https://vuldb.com/vuln/449626"
+        ]
+      }
+    ],
     "extractors": {
       "filename": [
         "es-toolkit-(§§version§§)(?:\\.min)?\\.js"
