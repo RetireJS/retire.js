@@ -9141,6 +9141,31 @@
         ]
       },
       {
+        "atOrAbove": "0.28.0",
+        "below": "0.33.0",
+        "severity": "medium",
+        "cwe": [
+          "CWE-400",
+          "CWE-770"
+        ],
+        "identifiers": {
+          "summary": "Axios: Deep formToJSON Key Recursion Can Cause Denial of Service",
+          "githubID": "GHSA-pmv8-rq9r-6j72",
+          "CVE": [
+            "CVE-2026-67312"
+          ]
+        },
+        "info": [
+          "https://github.com/axios/axios/security/advisories/GHSA-pmv8-rq9r-6j72",
+          "https://github.com/axios/axios/pull/11000",
+          "https://github.com/axios/axios/pull/11001",
+          "https://github.com/axios/axios/commit/1417285c69344bbcc6420a021f67dee0c6fedb2d",
+          "https://github.com/axios/axios/commit/32fc489632377d214db55bfa4e2c48486a7d7ce2",
+          "https://github.com/axios/axios/releases/tag/v0.33.0",
+          "https://github.com/axios/axios/releases/tag/v1.18.0"
+        ]
+      },
+      {
         "atOrAbove": "0.31.0",
         "below": "0.33.0",
         "severity": "medium",
@@ -9239,31 +9264,6 @@
         ]
       },
       {
-        "atOrAbove": "0.28.0",
-        "below": "0.33.0",
-        "severity": "medium",
-        "cwe": [
-          "CWE-400",
-          "CWE-770"
-        ],
-        "identifiers": {
-          "summary": "Axios: Deep formToJSON Key Recursion Can Cause Denial of Service",
-          "githubID": "GHSA-pmv8-rq9r-6j72",
-          "CVE": [
-            "CVE-2026-67312"
-          ]
-        },
-        "info": [
-          "https://github.com/axios/axios/security/advisories/GHSA-pmv8-rq9r-6j72",
-          "https://github.com/axios/axios/pull/11000",
-          "https://github.com/axios/axios/pull/11001",
-          "https://github.com/axios/axios/commit/1417285c69344bbcc6420a021f67dee0c6fedb2d",
-          "https://github.com/axios/axios/commit/32fc489632377d214db55bfa4e2c48486a7d7ce2",
-          "https://github.com/axios/axios/releases/tag/v0.33.0",
-          "https://github.com/axios/axios/releases/tag/v1.18.0"
-        ]
-      },
-      {
         "atOrAbove": "0.27.2",
         "below": "0.34.0",
         "severity": "medium",
@@ -9306,6 +9306,32 @@
           "https://github.com/axios/axios/commit/d29be181f85f6fe93397a07b1f69606d9622637b",
           "https://github.com/axios/axios/releases/tag/v0.34.0",
           "https://github.com/axios/axios/releases/tag/v1.20.0"
+        ]
+      },
+      {
+        "atOrAbove": "0",
+        "below": "0.36.0",
+        "severity": "medium",
+        "cwe": [
+          "CWE-918"
+        ],
+        "identifiers": {
+          "summary": "Axios: allowAbsoluteUrls bypass can redirect requests from a slash-only baseURL",
+          "githubID": "GHSA-26pv-57r2-4g6r",
+          "CVE": [
+            "CVE-2026-144616"
+          ]
+        },
+        "info": [
+          "https://github.com/axios/axios/pull/11476",
+          "https://github.com/axios/axios/pull/11517",
+          "https://github.com/axios/axios/commit/644097e2222d092c3cff5690bd6170f12f0f7303",
+          "https://github.com/axios/axios/commit/7c281d8f7a054a5a1527a50cbe444e217599274a",
+          "https://github.com/axios/axios/blob/v0.35.0/lib/helpers/combineURLs.js#L10-L14",
+          "https://github.com/axios/axios/blob/v1.21.1/lib/helpers/combineURLs.js#L11-L23",
+          "https://github.com/axios/axios/releases/tag/v0.36.0",
+          "https://github.com/axios/axios/releases/tag/v1.22.0",
+          "https://www.vulncheck.com/advisories/axios-before-0.36.0-and-1.22.0-allowabsoluteurls-bypass-via-combineurls"
         ]
       },
       {
@@ -10447,6 +10473,32 @@
           "https://github.com/axios/axios/blob/v1.20.0/lib/helpers/composeSignals.js#L36-L46",
           "https://github.com/axios/axios/releases/tag/v1.21.0",
           "https://www.vulncheck.com/advisories/axios-1.7.6-before-1.21.0-denial-of-service-via-prototype-polluted-unsubscribe"
+        ]
+      },
+      {
+        "atOrAbove": "1.0.0",
+        "below": "1.22.0",
+        "severity": "medium",
+        "cwe": [
+          "CWE-918"
+        ],
+        "identifiers": {
+          "summary": "Axios: allowAbsoluteUrls bypass can redirect requests from a slash-only baseURL",
+          "githubID": "GHSA-26pv-57r2-4g6r",
+          "CVE": [
+            "CVE-2026-144616"
+          ]
+        },
+        "info": [
+          "https://github.com/axios/axios/pull/11476",
+          "https://github.com/axios/axios/pull/11517",
+          "https://github.com/axios/axios/commit/644097e2222d092c3cff5690bd6170f12f0f7303",
+          "https://github.com/axios/axios/commit/7c281d8f7a054a5a1527a50cbe444e217599274a",
+          "https://github.com/axios/axios/blob/v0.35.0/lib/helpers/combineURLs.js#L10-L14",
+          "https://github.com/axios/axios/blob/v1.21.1/lib/helpers/combineURLs.js#L11-L23",
+          "https://github.com/axios/axios/releases/tag/v0.36.0",
+          "https://github.com/axios/axios/releases/tag/v1.22.0",
+          "https://www.vulncheck.com/advisories/axios-before-0.36.0-and-1.22.0-allowabsoluteurls-bypass-via-combineurls"
         ]
       }
     ],
