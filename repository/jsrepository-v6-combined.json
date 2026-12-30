@@ -16645,6 +16645,32 @@
           ]
         },
         {
+          "atOrAbove": "0.1.0",
+          "below": "0.7.42",
+          "severity": "medium",
+          "cwe": [
+            "CWE-1333"
+          ],
+          "identifiers": {
+            "summary": "UAParser.js: Polynomial ReDoS (Regular-Expression Denial-of-Service) in Naver and Archos detection",
+            "githubID": "GHSA-xmcr-vgrj-vxj8",
+            "CVE": [
+              "CVE-2026-162117"
+            ]
+          },
+          "details": "The regular expression patterns used to recognize the `Naver` InApp browser and `Archos` devices can take a very long time to process certain specially crafted User-Agent strings, which can keep a server busy for a long time. \n\nOnly server-side use of UAParser.js is affected, and the impact is availability only. When UAParser.js runs in a browser, an attacker can only slow down their own page.\n\nThe fixes are in these commits:\n- https://github.com/faisalman/ua-parser-js/commit/40a3b94f5e751c16ab5683c31fd0ca0df7e6e6a3\n- https://github.com/faisalman/ua-parser-js/commit/66ec1c94fc77926a3c850671def8b5dcbea3576d\n\nPlease upgrade to one of these versions:\n- `0.7.42`\n- `1.0.42`\n- `2.0.11`",
+          "info": [
+            "https://github.com/faisalman/ua-parser-js/security/advisories/GHSA-xmcr-vgrj-vxj8",
+            "https://github.com/faisalman/ua-parser-js/commit/39358971a249e1e78293d1cf49c6d0581bc5c132",
+            "https://github.com/faisalman/ua-parser-js/commit/40a3b94f5e751c16ab5683c31fd0ca0df7e6e6a3",
+            "https://github.com/faisalman/ua-parser-js/commit/66ec1c94fc77926a3c850671def8b5dcbea3576d",
+            "https://github.com/faisalman/ua-parser-js/commit/c218be174e6863b905dde98169cb76968475e50c",
+            "https://github.com/faisalman/ua-parser-js/releases/tag/0.7.42",
+            "https://github.com/faisalman/ua-parser-js/releases/tag/1.0.42",
+            "https://github.com/faisalman/ua-parser-js/releases/tag/2.0.11"
+          ]
+        },
+        {
           "atOrAbove": "0.8.0",
           "below": "0.8.1",
           "cwe": [
@@ -16715,6 +16741,32 @@
           ]
         },
         {
+          "atOrAbove": "1.0.0",
+          "below": "1.0.42",
+          "severity": "medium",
+          "cwe": [
+            "CWE-1333"
+          ],
+          "identifiers": {
+            "summary": "UAParser.js: Polynomial ReDoS (Regular-Expression Denial-of-Service) in Naver and Archos detection",
+            "githubID": "GHSA-xmcr-vgrj-vxj8",
+            "CVE": [
+              "CVE-2026-162117"
+            ]
+          },
+          "details": "The regular expression patterns used to recognize the `Naver` InApp browser and `Archos` devices can take a very long time to process certain specially crafted User-Agent strings, which can keep a server busy for a long time. \n\nOnly server-side use of UAParser.js is affected, and the impact is availability only. When UAParser.js runs in a browser, an attacker can only slow down their own page.\n\nThe fixes are in these commits:\n- https://github.com/faisalman/ua-parser-js/commit/40a3b94f5e751c16ab5683c31fd0ca0df7e6e6a3\n- https://github.com/faisalman/ua-parser-js/commit/66ec1c94fc77926a3c850671def8b5dcbea3576d\n\nPlease upgrade to one of these versions:\n- `0.7.42`\n- `1.0.42`\n- `2.0.11`",
+          "info": [
+            "https://github.com/faisalman/ua-parser-js/security/advisories/GHSA-xmcr-vgrj-vxj8",
+            "https://github.com/faisalman/ua-parser-js/commit/39358971a249e1e78293d1cf49c6d0581bc5c132",
+            "https://github.com/faisalman/ua-parser-js/commit/40a3b94f5e751c16ab5683c31fd0ca0df7e6e6a3",
+            "https://github.com/faisalman/ua-parser-js/commit/66ec1c94fc77926a3c850671def8b5dcbea3576d",
+            "https://github.com/faisalman/ua-parser-js/commit/c218be174e6863b905dde98169cb76968475e50c",
+            "https://github.com/faisalman/ua-parser-js/releases/tag/0.7.42",
+            "https://github.com/faisalman/ua-parser-js/releases/tag/1.0.42",
+            "https://github.com/faisalman/ua-parser-js/releases/tag/2.0.11"
+          ]
+        },
+        {
           "atOrAbove": "2.0.1",
           "below": "2.0.10",
           "severity": "medium",
@@ -16732,6 +16784,32 @@
           "details": "### Summary\n\nA regular expression denial-of-service (ReDoS) vulnerability has been discovered in `ua-parser-js` when using the Client Hints API. By sending a crafted `Sec-CH-UA-Model` header to an application that calls `UAParser(headers).withClientHints()`, an attacker can cause the parser to spend excessive CPU time due to catastrophic backtracking in the device [regex](https://github.com/faisalman/ua-parser-js/blob/2.0.9/src/main/ua-parser.js#L615):\n\n```js\n/ ([\\w ]+) miui\\/v?\\d/i\n```\n\nUnlike when using the `User-Agent` value, which has a hard limit of `UA_MAX_LENGTH = 500`, when using Client Hints, values are copied without a length limit before being passed into regex parsing.\n\n### PoC\n\n```js\nconst { UAParser } = require('ua-parser-js');\n\nconst headers = {\n  'sec-ch-ua-platform': '\"Android\"',\n  'sec-ch-ua-mobile': '?1',\n  'sec-ch-ua-model': '\"' + 'A '.repeat(25000) + '\"'\n};\n\nconst t0 = process.hrtime.bigint();\nUAParser(headers).withClientHints();\nconst ms = Number(process.hrtime.bigint() - t0) / 1e6;\n\nif (ms > 100) {\n  console.log('Potential ReDoS');\n}\n```\n\n### Impact\n\nThis vulnerability allows an unauthenticated attacker to trigger a denial-of-service condition in any __server-side__ application that uses `UAParser(headers).withClientHints()`. A single request with a ~32,000-character model value can consume over 400ms of CPU time, with parsing time growing polynomially with input length. The impact is __availability__ only, there is no confidentiality or integrity impact.\n\n### Affected Versions\n\n`ua-parser-js` versions `>=2.0.1, <=2.0.9` are affected. The `withClientHints()` API is not present in version `0.7.x` or `1.x`.\n\n### Patches\n\nA patch has been released to fix the vulnerable regular expression and limit the Client Hints input. Users should update to version `2.0.10` or later.\n\n### References\n\n- [Regular expression Denial of Service - ReDoS (OWASP)](https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS)\n\n### Credits\n\nThanks to [@sondt99](https://github.com/sondt99), who first reported the issue.",
           "info": [
             "https://github.com/faisalman/ua-parser-js/security/advisories/GHSA-9h5v-pfqq-x599"
+          ]
+        },
+        {
+          "atOrAbove": "2.0.0",
+          "below": "2.0.11",
+          "severity": "medium",
+          "cwe": [
+            "CWE-1333"
+          ],
+          "identifiers": {
+            "summary": "UAParser.js: Polynomial ReDoS (Regular-Expression Denial-of-Service) in Naver and Archos detection",
+            "githubID": "GHSA-xmcr-vgrj-vxj8",
+            "CVE": [
+              "CVE-2026-162117"
+            ]
+          },
+          "details": "The regular expression patterns used to recognize the `Naver` InApp browser and `Archos` devices can take a very long time to process certain specially crafted User-Agent strings, which can keep a server busy for a long time. \n\nOnly server-side use of UAParser.js is affected, and the impact is availability only. When UAParser.js runs in a browser, an attacker can only slow down their own page.\n\nThe fixes are in these commits:\n- https://github.com/faisalman/ua-parser-js/commit/40a3b94f5e751c16ab5683c31fd0ca0df7e6e6a3\n- https://github.com/faisalman/ua-parser-js/commit/66ec1c94fc77926a3c850671def8b5dcbea3576d\n\nPlease upgrade to one of these versions:\n- `0.7.42`\n- `1.0.42`\n- `2.0.11`",
+          "info": [
+            "https://github.com/faisalman/ua-parser-js/security/advisories/GHSA-xmcr-vgrj-vxj8",
+            "https://github.com/faisalman/ua-parser-js/commit/39358971a249e1e78293d1cf49c6d0581bc5c132",
+            "https://github.com/faisalman/ua-parser-js/commit/40a3b94f5e751c16ab5683c31fd0ca0df7e6e6a3",
+            "https://github.com/faisalman/ua-parser-js/commit/66ec1c94fc77926a3c850671def8b5dcbea3576d",
+            "https://github.com/faisalman/ua-parser-js/commit/c218be174e6863b905dde98169cb76968475e50c",
+            "https://github.com/faisalman/ua-parser-js/releases/tag/0.7.42",
+            "https://github.com/faisalman/ua-parser-js/releases/tag/1.0.42",
+            "https://github.com/faisalman/ua-parser-js/releases/tag/2.0.11"
           ]
         }
       ],
