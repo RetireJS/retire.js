@@ -14078,6 +14078,44 @@
         "info": [
           "https://github.com/faisalman/ua-parser-js/security/advisories/GHSA-9h5v-pfqq-x599"
         ]
+      },
+      {
+        "ranges": [
+          {
+            "atOrAbove": "0.1.0",
+            "below": "0.7.42"
+          },
+          {
+            "atOrAbove": "1.0.0",
+            "below": "1.0.42"
+          },
+          {
+            "atOrAbove": "2.0.0",
+            "below": "2.0.11"
+          }
+        ],
+        "summary": "UAParser.js: Polynomial ReDoS (Regular-Expression Denial-of-Service) in Naver and Archos detection",
+        "details": "The regular expression patterns used to recognize the `Naver` InApp browser and `Archos` devices can take a very long time to process certain specially crafted User-Agent strings, which can keep a server busy for a long time. \n\nOnly server-side use of UAParser.js is affected, and the impact is availability only. When UAParser.js runs in a browser, an attacker can only slow down their own page.\n\nThe fixes are in these commits:\n- https://github.com/faisalman/ua-parser-js/commit/40a3b94f5e751c16ab5683c31fd0ca0df7e6e6a3\n- https://github.com/faisalman/ua-parser-js/commit/66ec1c94fc77926a3c850671def8b5dcbea3576d\n\nPlease upgrade to one of these versions:\n- `0.7.42`\n- `1.0.42`\n- `2.0.11`",
+        "identifiers": {
+          "githubID": "GHSA-xmcr-vgrj-vxj8",
+          "CVE": [
+            "CVE-2026-162117"
+          ]
+        },
+        "severity": "medium",
+        "cwe": [
+          "CWE-1333"
+        ],
+        "info": [
+          "https://github.com/faisalman/ua-parser-js/security/advisories/GHSA-xmcr-vgrj-vxj8",
+          "https://github.com/faisalman/ua-parser-js/commit/39358971a249e1e78293d1cf49c6d0581bc5c132",
+          "https://github.com/faisalman/ua-parser-js/commit/40a3b94f5e751c16ab5683c31fd0ca0df7e6e6a3",
+          "https://github.com/faisalman/ua-parser-js/commit/66ec1c94fc77926a3c850671def8b5dcbea3576d",
+          "https://github.com/faisalman/ua-parser-js/commit/c218be174e6863b905dde98169cb76968475e50c",
+          "https://github.com/faisalman/ua-parser-js/releases/tag/0.7.42",
+          "https://github.com/faisalman/ua-parser-js/releases/tag/1.0.42",
+          "https://github.com/faisalman/ua-parser-js/releases/tag/2.0.11"
+        ]
       }
     ],
     "extractors": {
