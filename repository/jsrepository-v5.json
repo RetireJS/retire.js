@@ -3563,6 +3563,44 @@
     ],
     "vulnerabilities": [
       {
+        "atOrAbove": "1.0.5",
+        "below": "1.0.9",
+        "severity": "high",
+        "cwe": [
+          "CWE-184"
+        ],
+        "identifiers": {
+          "summary": "AngularJS: XSS via '<area>' link URL sanitization bypass",
+          "githubID": "GHSA-pcmw-cx88-24f9",
+          "CVE": [
+            "CVE-2026-155758"
+          ]
+        },
+        "info": [
+          "https://codepen.io/herodevs/pen/bNWPWog/7e9ec0784b94b5854f9bf217688db877",
+          "https://www.herodevs.com/vulnerability-directory/cve-2026-155758"
+        ]
+      },
+      {
+        "atOrAbove": "1.1.3",
+        "below": "1.1.9",
+        "severity": "high",
+        "cwe": [
+          "CWE-184"
+        ],
+        "identifiers": {
+          "summary": "AngularJS: XSS via '<area>' link URL sanitization bypass",
+          "githubID": "GHSA-pcmw-cx88-24f9",
+          "CVE": [
+            "CVE-2026-155758"
+          ]
+        },
+        "info": [
+          "https://codepen.io/herodevs/pen/bNWPWog/7e9ec0784b94b5854f9bf217688db877",
+          "https://www.herodevs.com/vulnerability-directory/cve-2026-155758"
+        ]
+      },
+      {
         "atOrAbove": "1.0.0",
         "below": "1.2.30",
         "severity": "medium",
