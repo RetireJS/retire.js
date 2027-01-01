@@ -122,6 +122,40 @@ it('accepts every severity level and applies its exit-code threshold', (t) => {
   }
 });
 
+it('only ignores whole path segments for ignored paths', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'retire-ignore-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const repo = path.join(dir, 'repo.json');
+  fs.writeFileSync(
+    repo,
+    JSON.stringify({
+      sample: {
+        extractors: { filename: ['sample-(§§version§§)\\.js'] },
+        vulnerabilities: [
+          { below: '2.0.0', severity: 'high', cwe: ['CWE-79'], identifiers: { CVE: ['CVE-2026-1234'] }, info: [] },
+        ],
+      },
+    }),
+  );
+  const src = path.join(dir, 'src');
+  for (const folder of ['dist', 'dist-legacy']) {
+    fs.mkdirSync(path.join(src, folder), { recursive: true });
+    fs.writeFileSync(path.join(src, folder, 'sample-1.0.js'), '');
+  }
+  const scan = (ignore: string) =>
+    spawnSync(process.execPath, ['lib/cli.js', '--jsrepo', repo, '--path', src, '--ignore', ignore], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+
+  const partial = scan(path.join(src, 'dist'));
+  assert.equal(partial.status, 13, partial.stdout + partial.stderr);
+  assert.match(partial.stdout + partial.stderr, /dist-legacy/);
+
+  const wildcard = scan(path.join(src, 'dist*'));
+  assert.equal(wildcard.status, 0, wildcard.stdout + wildcard.stderr);
+});
+
 it(
   'waits for OSV findings before CLI report closure and passes insecure to repository loading',
   { timeout: 5000 },
