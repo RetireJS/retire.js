@@ -202,10 +202,15 @@ try {
   if (ignorefile) {
     config.ignore.pathsAsString = parseIgnoreFile(ignorefile, config);
   }
-  config.ignore.paths = config.ignore.pathsAsString
-    .map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-    .map((p) => p.replace(/[*]{1,2}/g, (a) => (a.length == 2 ? '.*' : '[^/]*')))
-    .map((s) => new RegExp(s));
+  config.ignore.paths = config.ignore.pathsAsString.map((p) => {
+    const pattern = p
+      .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/[*]{1,2}/g, (a) => (a.length == 2 ? '.*' : '[^/]*'));
+    // An absolute path must end on a path segment, so ignoring "dist" does not also ignore "dist-legacy".
+    // Relative entries keep matching any part of a path.
+    const boundary = path.isAbsolute(p) && !/[\\/]$/.test(p) ? '(?=$|[\\\\/])' : '';
+    return new RegExp(pattern + boundary);
+  });
 
   scan();
 } catch (error) {
